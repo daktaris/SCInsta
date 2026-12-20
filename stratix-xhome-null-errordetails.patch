@@ -1,0 +1,33 @@
+diff --git a/Packages/StratixModels/Sources/StratixModels/Streaming/StreamingProtocol.swift b/Packages/StratixModels/Sources/StratixModels/Streaming/StreamingProtocol.swift
+index 697a0dc..f71b9f4 100644
+--- a/Packages/StratixModels/Sources/StratixModels/Streaming/StreamingProtocol.swift
++++ b/Packages/StratixModels/Sources/StratixModels/Streaming/StreamingProtocol.swift
+@@ -42,6 +42,28 @@ public struct StreamStateResponse: Codable, Sendable, Equatable {
+         self.state = state
+         self.errorDetails = errorDetails
+     }
++
++    private enum CodingKeys: String, CodingKey {
++        case state, errorDetails
++    }
++
++    /// xHome returns `"errorDetails": {"code": null, "message": null}` on healthy
++    /// sessions; treat a null code as "no error" instead of failing to decode.
++    private struct LenientErrorDetails: Decodable {
++        let code: String?
++        let message: String?
++    }
++
++    public init(from decoder: Decoder) throws {
++        let container = try decoder.container(keyedBy: CodingKeys.self)
++        state = try container.decode(String.self, forKey: .state)
++        if let raw = try? container.decodeIfPresent(LenientErrorDetails.self, forKey: .errorDetails),
++           let code = raw.code {
++            errorDetails = ErrorDetails(code: code, message: raw.message ?? "")
++        } else {
++            errorDetails = nil
++        }
++    }
+ }
+ 
+ public struct SdpExchangeResponse: Codable, Sendable, Equatable {
