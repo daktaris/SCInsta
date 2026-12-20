@@ -1,0 +1,116 @@
+name: Build Stratix (tvOS, unsigned)
+
+# Clones https://github.com/nafields/stratix and builds an UNSIGNED tvOS .ipa
+# for real Apple TV hardware (arm64). Sign it later with your own certificate
+# (e.g. Sideloadly, AltStore, zsign, or `codesign` + a provisioning profile).
+
+on:
+  workflow_dispatch:
+    inputs:
+      stratix_ref:
+        description: "Branch, tag or commit of nafields/stratix to build"
+        default: "main"
+        required: false
+        type: string
+      configuration:
+        description: "Build configuration"
+        default: "Release"
+        required: false
+        type: choice
+        options: [Release, Debug]
+  push:
+    branches:
+      - claude/stratix-tvos-build-bq54u6
+    paths:
+      - .github/workflows/build-stratix-tvos.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Stratix.ipa
+    runs-on: macos-26
+    permissions:
+      contents: read
+    env:
+      STRATIX_REF: ${{ inputs.stratix_ref || 'main' }}
+      CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+
+    steps:
+      - name: Checkout Stratix
+        uses: actions/checkout@v4
+        with:
+          repository: nafields/stratix
+          ref: ${{ env.STRATIX_REF }}
+          path: stratix
+          submodules: recursive
+          lfs: true
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i tvos || true
+
+      - name: Resolve Swift packages
+        working-directory: stratix
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -workspace Stratix.xcworkspace \
+            -scheme Stratix \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+
+      - name: Build for tvOS device (no code signing)
+        working-directory: stratix
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace Stratix.xcworkspace \
+            -scheme Stratix \
+            -configuration "$CONFIGURATION" \
+            -sdk appletvos \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|BUILD FAILED" "$RUNNER_TEMP/build.log" | head -50; tail -100 "$RUNNER_TEMP/build.log"; exit 1; }
+
+      - name: Package unsigned .ipa
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/${CONFIGURATION}-appletvos" -maxdepth 1 -name '*.app' | head -1)
+          echo "Built app: $APP"
+          test -n "$APP"
+          # Strip any leftover signatures so the signer of your choice starts clean
+          find "$APP" -name '_CodeSignature' -type d -prune -exec rm -rf {} +
+          rm -f "$APP/embedded.mobileprovision"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          SHA=$(git -C stratix rev-parse --short HEAD)
+          (cd out && zip -qry "Stratix-tvOS-${CONFIGURATION}-${SHA}-unsigned.ipa" Payload)
+          ls -lh out/*.ipa
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || true
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stratix-tvOS-unsigned
+          path: out/*.ipa
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
