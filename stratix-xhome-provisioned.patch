@@ -1,0 +1,19 @@
+diff --git a/Packages/StreamingCore/Sources/StreamingCore/Runtime/StreamingRuntime.swift b/Packages/StreamingCore/Sources/StreamingCore/Runtime/StreamingRuntime.swift
+index e95a468..01e4a07 100644
+--- a/Packages/StreamingCore/Sources/StreamingCore/Runtime/StreamingRuntime.swift
++++ b/Packages/StreamingCore/Sources/StreamingCore/Runtime/StreamingRuntime.swift
+@@ -126,8 +126,12 @@ actor StreamingRuntime {
+                     )
+                 }
+             } else {
+-                try await streamSession.waitUntilReady()
+-                await notifyLifecycle(.readyToConnect)
++                // xHome sessions go straight to "Provisioned" without a
++                // "ReadyToConnect" step, so accept either state here.
++                let homeState = try await streamSession.waitUntilReadyOrProvisioned(timeout: 120)
++                if homeState == .readyToConnect {
++                    await notifyLifecycle(.readyToConnect)
++                }
+             }
+ 
+             await notifyLifecycle(.connectingWebRTC)
