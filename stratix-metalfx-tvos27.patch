@@ -13,10 +13,20 @@ index f96315e..8bf9d04 100644
      var spatialScalerInputSize: MTLSize = MTLSize(width: 0, height: 0, depth: 1)
      var spatialScalerOutputSize: MTLSize = MTLSize(width: 0, height: 0, depth: 1)
 diff --git a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift
-index 237efad..8ad60cf 100644
+index 237efad..1fbf340 100644
 --- a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift
 +++ b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift
-@@ -88,7 +88,9 @@ extension MetalVideoRenderer {
+@@ -8,6 +8,9 @@ import AVFoundation
+ import CoreVideo
+ import Metal
+ import MetalKit
++#if canImport(MetalFX)
++import MetalFX
++#endif
+ 
+ extension MetalVideoRenderer {
+     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+@@ -88,7 +91,9 @@ extension MetalVideoRenderer {
  
          let presentationTexture: MTLTexture
  #if canImport(MetalFX)
