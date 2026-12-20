@@ -1,0 +1,49 @@
+diff --git a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRenderer.swift b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRenderer.swift
+index f96315e..8bf9d04 100644
+--- a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRenderer.swift
++++ b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRenderer.swift
+@@ -70,7 +70,8 @@ final class MetalVideoRenderer: NSObject, RTCVideoRenderer, MTKViewDelegate, @un
+     var outputTexture: MTLTexture?
+     var outputSize: MTLSize = MTLSize(width: 0, height: 0, depth: 1)
+ #if canImport(MetalFX)
+-    var spatialScaler: (any MTLFXSpatialScaler)?
++    // Stored type-erased: MTLFXSpatialScaler is tvOS 27.2+ in newer SDKs.
++    var spatialScaler: AnyObject?
+     var spatialScalerOutputTexture: MTLTexture?
+     var spatialScalerInputSize: MTLSize = MTLSize(width: 0, height: 0, depth: 1)
+     var spatialScalerOutputSize: MTLSize = MTLSize(width: 0, height: 0, depth: 1)
+diff --git a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift
+index 237efad..8ad60cf 100644
+--- a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift
++++ b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererDrawPipeline.swift
+@@ -88,7 +88,9 @@ extension MetalVideoRenderer {
+ 
+         let presentationTexture: MTLTexture
+ #if canImport(MetalFX)
+-        if let spatialScaler, let spatialScalerOutputTexture {
++        if #available(tvOS 27.2, *),
++           let spatialScaler = spatialScaler as? any MTLFXSpatialScaler,
++           let spatialScalerOutputTexture {
+             spatialScaler.colorTexture = outputTexture
+             spatialScaler.outputTexture = spatialScalerOutputTexture
+             spatialScaler.encode(commandBuffer: commandBuffer)
+diff --git a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererPresentationResources.swift b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererPresentationResources.swift
+index 0b68cf9..1540be8 100644
+--- a/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererPresentationResources.swift
++++ b/Apps/Stratix/Sources/Stratix/Integration/WebRTC/MetalVideoRendererPresentationResources.swift
+@@ -86,6 +86,15 @@ extension MetalVideoRenderer {
+             return
+         }
+ 
++        guard #available(tvOS 27.2, *) else {
++            spatialScaler = nil
++            spatialScalerOutputTexture = nil
++            spatialScalerInputSize = MTLSize(width: 0, height: 0, depth: 1)
++            spatialScalerOutputSize = MTLSize(width: 0, height: 0, depth: 1)
++            notifyCandidateFailedIfNeeded(requestedRung, reason: "MetalFX spatial scaler requires tvOS 27.2")
++            return
++        }
++
+         let descriptor = MTLFXSpatialScalerDescriptor()
+         descriptor.inputWidth = sourceWidth
+         descriptor.inputHeight = sourceHeight
