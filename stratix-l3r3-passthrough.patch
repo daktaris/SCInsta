@@ -1,0 +1,28 @@
+diff --git a/Apps/Stratix/Sources/Stratix/Features/Streaming/Overlay/StreamOverlayDisconnectControls.swift b/Apps/Stratix/Sources/Stratix/Features/Streaming/Overlay/StreamOverlayDisconnectControls.swift
+index 0720caa..0ea577d 100644
+--- a/Apps/Stratix/Sources/Stratix/Features/Streaming/Overlay/StreamOverlayDisconnectControls.swift
++++ b/Apps/Stratix/Sources/Stratix/Features/Streaming/Overlay/StreamOverlayDisconnectControls.swift
+@@ -11,7 +11,7 @@ extension StreamOverlayDetailsPanel {
+             VStack(alignment: .leading, spacing: 6) {
+                 Text("A: Disconnect")
+                 Text("B or Play/Pause: Close Overlay")
+-                Text("L3 + R3 hold: Toggle Overlay")
++                Text("Siri Remote Play/Pause: Toggle Overlay")
+             }
+             .font(.system(size: 17, weight: .semibold, design: .rounded))
+             .foregroundStyle(StratixTheme.Colors.textPrimary)
+diff --git a/Packages/StratixCore/Sources/StratixCore/InputController.swift b/Packages/StratixCore/Sources/StratixCore/InputController.swift
+index 98f5ae5..50b82aa 100644
+--- a/Packages/StratixCore/Sources/StratixCore/InputController.swift
++++ b/Packages/StratixCore/Sources/StratixCore/InputController.swift
+@@ -338,7 +338,9 @@ public final class InputController {
+             let menuPressed = gamepad.buttonMenu.isPressed
+             let optionsPressed = gamepad.buttonOptions?.isPressed == true
+             let startSelectPressed = menuPressed && optionsPressed
+-            let l3r3Pressed = leftStickClickPressed && rightStickClickPressed
++            // L3+R3 is passed through to the game; use Play/Pause on the Siri Remote for the overlay.
++            _ = (leftStickClickPressed, rightStickClickPressed)
++            let l3r3Pressed = false
+ 
+             comboInterpreter.update(startSelectPressed: startSelectPressed, l3r3Pressed: l3r3Pressed)
+ 
